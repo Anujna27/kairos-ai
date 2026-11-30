@@ -323,6 +323,15 @@ schema.
 - `modules/live_monitor.py`: continuous microphone monitoring worker.
 - `modules/alerts.py`: SMTP notifications, alert cooldown, and event storage.
 - `modules/machine_manager.py`: machine registry and session-derived snapshots.
+- `modules/diagnosis.py`: cautious feature-based problem suggestions, severity,
+  causes, actions, uncertainty, and safety disclaimer.
+- `modules/machine_history.py`: persistent machine metadata, analysis history,
+  and separate technician feedback in SQLite.
+
+The Streamlit Acoustic Analysis page collects machine metadata, saves each
+analysis and diagnosis, and provides a feedback form. AI predictions and
+technician-confirmed findings are stored in separate fields so unverified
+predictions never become training labels automatically.
 
 ## Tests
 

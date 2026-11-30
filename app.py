@@ -15,7 +15,9 @@ import streamlit as st
 from modules.anomaly_detection import MODEL_PATH, load_model, model_status, predict_anomaly, train_from_directory
 from modules.alerts import EventStore
 from modules.audio_input import load_audio, record_audio
+from modules.diagnosis import build_diagnosis
 from modules.feature_extraction import FeatureExtractionError, extract_features_from_audio
+from modules.machine_history import MachineHistoryStore
 from modules.firebase_auth import require_authenticated_user
 from modules.machine_manager import get_machines, machine_snapshot, utc_timestamp
 from modules.community_ui import community
@@ -23,6 +25,7 @@ from modules.signal_processing import ScientificDependencyError, calculate_fft, 
 
 
 st.set_page_config(page_title="KAIROS-AI", page_icon="◈", layout="wide", initial_sidebar_state="expanded")
+HISTORY_STORE = MachineHistoryStore(Path(__file__).resolve().parent / "data" / "kairos_history.db")
 
 authenticated_user = require_authenticated_user()
 if authenticated_user is None:
@@ -112,6 +115,20 @@ def acoustic_analysis() -> None:
     labels = {m["name"]: m["id"] for m in machines}
     selected = st.selectbox("Machine", list(labels), index=[m["id"] for m in machines].index(st.session_state.selected_machine))
     st.session_state.selected_machine = labels[selected]
+    with st.expander("Machine information", expanded=False):
+        machine_name = st.text_input("Machine name", value=selected)
+        machine_type = st.text_input("Machine type", value=next(m["type"] for m in machines if m["id"] == st.session_state.selected_machine))
+        manufacturer = st.text_input("Manufacturer / brand")
+        model_number = st.text_input("Model number")
+        purchase_date = st.date_input("Purchase date", value=None)
+        installation_date = st.date_input("Installation date", value=None)
+        operating_hours = st.text_input("Operating hours")
+        last_maintenance = st.date_input("Last maintenance date", value=None)
+        location = st.text_input("Location / department")
+        notes = st.text_area("Additional notes")
+        if st.button("Save machine information"):
+            HISTORY_STORE.upsert_machine(st.session_state.selected_machine, {"name": machine_name, "machine_type": machine_type, "manufacturer": manufacturer, "model_number": model_number, "purchase_date": str(purchase_date or ""), "installation_date": str(installation_date or ""), "operating_hours": operating_hours, "last_maintenance_date": str(last_maintenance or ""), "location": location, "notes": notes})
+            st.success("Machine information saved.")
     source = st.radio("Audio source", ["Upload recording", "Laptop microphone"], horizontal=True)
     audio = None
     rate = None
@@ -144,7 +161,9 @@ def acoustic_analysis() -> None:
                     features = extract_features_from_audio(audio, rate)
                     model = load_model() if model_status()["status"] == "TRAINED" else None
                     result = predict_anomaly(features, model)
-                    st.session_state.analysis = {"audio": audio, "rate": rate, "features": features, "result": result, "machine_id": st.session_state.selected_machine}
+                    diagnosis = build_diagnosis(features, result)
+                    st.session_state.analysis = {"audio": audio, "rate": rate, "features": features, "result": result, "diagnosis": diagnosis, "machine_id": st.session_state.selected_machine}
+                    HISTORY_STORE.record_analysis(st.session_state.selected_machine, result, diagnosis, "uploaded-or-recorded-audio")
                     st.session_state.history.append({"machine_id": st.session_state.selected_machine, "timestamp": utc_timestamp(), "result": result["status"], "score": result["score"]})
                 except (ScientificDependencyError, FeatureExtractionError) as exc:
                     st.warning(str(exc))
@@ -188,6 +207,23 @@ def render_analysis(analysis: dict | None) -> None:
     with right:
         st.markdown(f'<div class="panel"><b>Interpretation</b><br>{result["explanation"]}</div>', unsafe_allow_html=True)
     st.table([{"Feature": key, "Value": value} for key, value in features.items()])
+    diagnosis = analysis.get("diagnosis")
+    if diagnosis:
+        st.subheader("Preliminary sound diagnosis")
+        st.warning(diagnosis["disclaimer"])
+        st.markdown(f"**Possible problem:** {diagnosis['possible_problem']}  \n**Component:** {diagnosis['component']}  \n**Severity:** {diagnosis['severity']}  \n**Confidence:** {diagnosis['confidence']}")
+        st.write("**Possible causes**", diagnosis["possible_causes"])
+        st.write("**Recommended actions**", diagnosis["recommended_actions"])
+        st.info(diagnosis["next_steps"])
+        with st.expander("Help improve future training data"):
+            feedback = st.radio("Was this prediction useful?", ["", "useful", "incorrect"], format_func=lambda value: "Choose one" if value == "" else value.title(), horizontal=True)
+            confirmed = st.text_input("Confirmed problem (optional)")
+            maintenance = st.text_area("Maintenance findings or notes (optional)")
+            if st.button("Save feedback", key="save_diagnosis_feedback"):
+                records = HISTORY_STORE.recent_analyses(st.session_state.selected_machine, limit=1)
+                if records and feedback:
+                    HISTORY_STORE.add_feedback(records[0]["analysis_id"], feedback, confirmed, maintenance)
+                    st.success("Feedback saved separately from the AI prediction.")
 
 
 def diagnostics() -> None:
