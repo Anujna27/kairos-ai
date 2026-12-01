@@ -59,9 +59,27 @@ python -m pip install -r requirements.txt
 
 If PowerShell blocks activation, use the interpreter directly:
 
-```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+The Streamlit flow also contains the complete sound-diagnosis prototype. It
+asks for machine information before analysis, shows a preliminary diagnosis
+after a real audio prediction, and stores analysis history and feedback in
+`data/kairos_history.db`.
+
+### Sound diagnosis and machine history
+
+The diagnosis layer is intentionally cautious. It uses the measured acoustic
+features and the model result to suggest a possible problem, likely component,
+possible causes, severity, recommended actions, next steps, and an uncertainty
+level. It never presents a suggestion as a confirmed industrial fault.
+
+Machine metadata includes name, type, manufacturer, model, purchase and
+installation dates, operating hours, maintenance date, location, and notes.
+Existing machine records can be updated and reused for later analyses. Each
+analysis stores the machine ID, prediction, diagnosis, timestamp, and optional
+audio reference. Feedback is stored separately as `useful` or `incorrect`,
+with optional confirmed problem and maintenance notes. Unverified AI output is
+never automatically added to the training labels.
+
+## Anomaly detection module
 
 ## Linux installation
 
@@ -263,12 +281,24 @@ MonsterUI's `monsterui.all` imports `monsterui.franken`, and that module imports
 compiled `lxml.html`/`lxml.etree` at import time. On some Windows PCs,
 Application Control blocks the compiled lxml DLL before the dashboard starts.
 
-The dashboard only used MonsterUI's `Theme`, `Card`, and `UkIcon` helpers. It now
-imports `Theme` from the lxml-free `monsterui.core` module and uses small local
-equivalents for `Card` and `UkIcon`. This preserves the existing HTML dashboard
-layout and avoids importing `monsterui.franken` during startup. The MonsterUI
-package may still install lxml as a package dependency, but KAIROS-AI does not
-load it for dashboard startup. Application Control is not bypassed or weakened.
+- `app.py`: dashboard, navigation, session history, and charts.
+- `modules/audio_input.py`: upload decoding, preprocessing, and microphone capture.
+- `modules/signal_processing.py`: waveform, FFT, spectrogram, and acoustic views.
+- `modules/feature_extraction.py`: shared fixed-order ML feature extraction.
+- `modules/anomaly_detection.py`: pipeline persistence and prediction adapters.
+- `modules/train.py`, `modules/predict.py`, `modules/evaluation.py`: ML workflows.
+- `modules/live_monitor.py`: continuous microphone monitoring worker.
+- `modules/alerts.py`: SMTP notifications, alert cooldown, and event storage.
+- `modules/machine_manager.py`: machine registry and session-derived snapshots.
+- `modules/diagnosis.py`: cautious feature-based problem suggestions, severity,
+  causes, actions, uncertainty, and safety disclaimer.
+- `modules/machine_history.py`: persistent machine metadata, analysis history,
+  and separate technician feedback in SQLite.
+
+The Streamlit Acoustic Analysis page collects machine metadata, saves each
+analysis and diagnosis, and provides a feedback form. AI predictions and
+technician-confirmed findings are stored in separate fields so unverified
+predictions never become training labels automatically.
 
 If a fresh installation itself is blocked by your organization's policy, ask
 your administrator to approve the signed dependency through the normal policy
