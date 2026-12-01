@@ -50,6 +50,26 @@ It reads the same trained model and SQLite events as the monitoring services.
 The earlier Streamlit dashboard remains available with `streamlit run app.py`
 for legacy inspection, but new UI work should target `dashboard.py`.
 
+The Streamlit flow also contains the complete sound-diagnosis prototype. It
+asks for machine information before analysis, shows a preliminary diagnosis
+after a real audio prediction, and stores analysis history and feedback in
+`data/kairos_history.db`.
+
+### Sound diagnosis and machine history
+
+The diagnosis layer is intentionally cautious. It uses the measured acoustic
+features and the model result to suggest a possible problem, likely component,
+possible causes, severity, recommended actions, next steps, and an uncertainty
+level. It never presents a suggestion as a confirmed industrial fault.
+
+Machine metadata includes name, type, manufacturer, model, purchase and
+installation dates, operating hours, maintenance date, location, and notes.
+Existing machine records can be updated and reused for later analyses. Each
+analysis stores the machine ID, prediction, diagnosis, timestamp, and optional
+audio reference. Feedback is stored separately as `useful` or `incorrect`,
+with optional confirmed problem and maintenance notes. Unverified AI output is
+never automatically added to the training labels.
+
 ## Anomaly detection module
 
 The reusable Member 3 pipeline is in `modules/`. It converts WAV input to mono
