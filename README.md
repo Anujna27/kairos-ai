@@ -79,6 +79,10 @@ audio reference. Feedback is stored separately as `useful` or `incorrect`,
 with optional confirmed problem and maintenance notes. Unverified AI output is
 never automatically added to the training labels.
 
+In the FastHTML dashboard (`dashboard.py`):
+- **Acoustic analysis (`/analysis`)**: Upload `.wav` recordings, view raw, processed (DC-removed & normalized), and baseline-comparison waveforms, inspect the preliminary diagnosis, and verify whether a problem occurred. Clips tagged as **Normal** can be added to `dataset/normal/` to retrain the Isolation Forest model.
+- **Machines & history (`/machines`)**: Register and update machines (including purchase and installation dates) and review recent analysis history.
+
 ## Anomaly detection module
 
 ## Linux installation
